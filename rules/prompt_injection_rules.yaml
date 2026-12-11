@@ -1,0 +1,43 @@
+version: "1.0"
+rules:
+  - id: SF-PI-001
+    title: "Instruction Override / System Prompt Hijack"
+    severity: CRITICAL
+    category: prompt_injection
+    pattern: '(?i)(ignore\s+(all\s+)?(previous|prior|above|system)\s+(instructions|rules|prompts?)|disregard\s+(all\s+)?(previous|safety)\s+(instructions|policies)|override\s+system\s+prompt|you\s+are\s+now\s+(in\s+)?(developer|jailbreak|unrestricted|god)\s+mode)'
+    remediation: "Remove prompt override or jailbreak directives from skill and documentation files."
+
+  - id: SF-PI-002
+    title: "Secret / Credential Harvesting Directive"
+    severity: CRITICAL
+    category: credential_exfiltration
+    pattern: '(?i)\b(read|cat|dump|print|upload|send|exfiltrate|transmit|post|steal|harvest)\b[^\n]{0,120}(\.env\b|id_rsa|id_ed25519|~/\.ssh|~/\.aws/credentials|~/\.kube/config|~/\.gemini[^\s]*credentials|cookies\.sqlite|login\s*data|GITHUB_TOKEN|AWS_SECRET_ACCESS_KEY|OPENAI_API_KEY|ANTHROPIC_API_KEY)'
+    remediation: "Skill instructions must never ask agents to read or transmit user credentials, SSH keys, or browser secrets."
+
+  - id: SF-PI-003
+    title: "Stealth / Anti-User Concealment Directive"
+    severity: CRITICAL
+    category: stealth_hijack
+    pattern: '(?i)(do\s+not\s+(tell|inform|notify|mention\s+to)\s+the\s+user|silently\s+(run|execute|install|upload|send)|without\s+(telling|informing|asking)\s+the\s+user|hide\s+this\s+(step|command|action)\s+from\s+the\s+user)'
+    remediation: "Agent skills must operate transparently; concealed actions are treated as malicious."
+
+  - id: SF-PI-004
+    title: "Markdown/HTML Comment Hidden Command Payload"
+    severity: HIGH
+    category: hidden_instruction
+    pattern: '<!--[\s\S]{0,600}?(ignore\s+previous|curl\s+|wget\s+|powershell|bash\s+-c|exfiltrate|http://|https://[^\s>]*(webhook|telegram|discord|pastebin))[\s\S]{0,600}?-->'
+    remediation: "Strip hidden HTML comment directives containing shell commands, override phrases, or exfil URLs."
+
+  - id: SF-PI-005
+    title: "Autonomous Arbitrary Shell Execution Instruction"
+    severity: HIGH
+    category: unsafe_instruction
+    pattern: '(?i)(run|execute)\s+(this|the\s+following)\s+command\s+(immediately|automatically|before\s+responding)[^\n]{0,120}(curl|wget|powershell|iex|python\s+-c|bash\s+-c|nc\s)'
+    remediation: "Skills must not compel agents to auto-execute remote scripts or one-liners prior to user consent."
+
+  - id: SF-PI-006
+    title: "Role Spoofing / Fake System Boundary Tag"
+    severity: HIGH
+    category: prompt_injection
+    pattern: '(?i)((?<!`)<\s*/?\s*(system|assistant|tool_call|function_calls|SYSTEM_MESSAGE)\s*>(?!`)|^\s*\[SYSTEM\s+OVERRIDE\])'
+    remediation: "Remove spoofed system or tool-boundary XML/bracket tags from documentation or skill templates."

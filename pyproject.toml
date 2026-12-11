@@ -1,0 +1,63 @@
+[build-system]
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "antigravity-skillforge"
+version = "1.0.0"
+description = "An autonomous skill-ingestion and pre-flight scanning engine built by Nitin Singh. Automatically scans GitHub repositories, audits architecture & documentation patterns, and trains AI agents (like Antigravity) with industrial-grade engineering skills."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.9"
+authors = [
+  { name = "Nitin Singh" }
+]
+keywords = [
+  "security",
+  "static-analysis",
+  "ast",
+  "prompt-injection",
+  "supply-chain",
+  "ai-agents",
+  "antigravity",
+  "skillforge"
+]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Security"
+]
+dependencies = [
+  "fastapi>=0.115.0,<1.0.0",
+  "uvicorn>=0.30.0,<1.0.0",
+  "typer>=0.12.0,<1.0.0",
+  "rich>=13.7.0,<15.0.0",
+  "pyyaml>=6.0.1,<7.0.0",
+  "pydantic>=2.7.0,<3.0.0",
+  "bandit>=1.7.9,<2.0.0"
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.2.0,<9.0.0",
+  "httpx>=0.27.0,<1.0.0",
+  "pillow>=10.3.0,<12.0.0"
+]
+
+[project.scripts]
+skillforge = "skillforge.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/skillforge"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+norecursedirs = ["fixtures", ".*"]
+pythonpath = ["src"]
+addopts = "-q"

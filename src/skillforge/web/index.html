@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Antigravity-SkillForge — Pre-Flight Security & Skill Engine</title>
+  <style>
+    :root {
+      --bg: #05080d;
+      --surface: #0b111a;
+      --card: #0f1724;
+      --muted: #172133;
+      --border: #1e2d42;
+      --text: #e2e8f0;
+      --text-dim: #94a3b8;
+      --safe: #00ff88;
+      --safe-bg: rgba(0, 255, 136, 0.12);
+      --cyan: #38bdf8;
+      --warn: #f59e0b;
+      --warn-bg: rgba(245, 158, 11, 0.14);
+      --danger: #ef4444;
+      --danger-bg: rgba(239, 68, 68, 0.15);
+      --mono: "Cascadia Code", "Fira Code", Consolas, ui-monospace, monospace;
+      --sans: "Segoe UI", Inter, system-ui, -apple-system, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: var(--sans); }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+    }
+
+    .app-shell {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      grid-template-rows: auto 1fr;
+    }
+
+    header.topbar {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px 24px;
+      background: rgba(11, 17, 26, 0.96);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .brand svg { width: 34px; height: 34px; flex-shrink: 0; }
+    .brand-title { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; color: #f8fafc; }
+    .brand-sub { font-size: 12px; color: var(--text-dim); max-width: 720px; line-height: 1.35; }
+
+    .status-strip { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 10px; border-radius: 999px;
+      font-family: var(--mono); font-size: 11px; font-weight: 600;
+      border: 1px solid var(--border); background: var(--card); color: var(--text-dim);
+    }
+    .dot-live { width: 8px; height: 8px; border-radius: 50%; background: var(--safe); box-shadow: 0 0 8px var(--safe); }
+
+    aside.sidebar {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 18px 16px;
+      display: flex; flex-direction: column; gap: 18px;
+    }
+    .sidebar h2 {
+      margin: 0; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--text-dim); font-family: var(--mono);
+    }
+    .history-list { display: flex; flex-direction: column; gap: 8px; }
+    .history-item {
+      width: 100%; text-align: left; cursor: pointer;
+      padding: 10px 12px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--card); color: var(--text);
+      transition: border-color 150ms ease, background 150ms ease;
+    }
+    .history-item:hover, .history-item:focus-visible { border-color: var(--cyan); background: var(--muted); outline: none; }
+    .history-target { font-family: var(--mono); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .history-meta { display: flex; justify-content: space-between; margin-top: 6px; font-size: 11px; color: var(--text-dim); font-family: var(--mono); }
+
+    main.workspace { padding: 22px 24px; display: flex; flex-direction: column; gap: 18px; max-width: 1320px; }
+
+    .scan-panel {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .input-row { display: flex; gap: 10px; flex-wrap: wrap; }
+    input[type="text"], input[type="search"] {
+      flex: 1; min-width: 240px; padding: 11px 14px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--bg); color: #f8fafc;
+      font-family: var(--mono); font-size: 13px;
+    }
+    input:focus-visible, button:focus-visible, select:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 10px 16px; border-radius: 8px; border: 1px solid transparent;
+      font-weight: 700; font-size: 13px; cursor: pointer; transition: opacity 150ms ease, transform 150ms ease;
+    }
+    .btn-primary { background: var(--safe); color: #05130b; }
+    .btn-primary:hover { opacity: 0.92; }
+    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-ghost { background: var(--muted); color: var(--text); border-color: var(--border); }
+    .btn-ghost:hover { border-color: var(--cyan); }
+
+    .options-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--text-dim); }
+    .toggles { display: flex; gap: 16px; flex-wrap: wrap; }
+    label.chk { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+
+    .pipeline-strip {
+      display: grid; grid-template-columns: repeat(6, minmax(110px, 1fr)); gap: 8px;
+    }
+    .stage-box {
+      padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--surface); font-family: var(--mono); font-size: 11px; color: var(--text-dim);
+      transition: border-color 180ms ease, color 180ms ease, background 180ms ease;
+    }
+    .stage-box.active { border-color: var(--cyan); color: var(--cyan); background: rgba(56, 189, 248, 0.08); }
+    .stage-box.done { border-color: rgba(0, 255, 136, 0.45); color: var(--safe); background: rgba(0, 255, 136, 0.06); }
+    .stage-box.blocked { border-color: rgba(239, 68, 68, 0.6); color: var(--danger); background: var(--danger-bg); }
+
+    .verdict-banner {
+      display: none; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+      padding: 14px 18px; border-radius: 10px; border: 1px solid var(--border);
+    }
+    .verdict-banner.show { display: flex; }
+    .verdict-SAFE_TO_FORGE { background: var(--safe-bg); border-color: rgba(0, 255, 136, 0.5); }
+    .verdict-WARNING { background: var(--warn-bg); border-color: rgba(245, 158, 11, 0.5); }
+    .verdict-CRITICAL_BLOCK { background: var(--danger-bg); border-color: rgba(239, 68, 68, 0.65); }
+
+    .badge {
+      display: inline-block; padding: 3px 9px; border-radius: 6px;
+      font-family: var(--mono); font-size: 11px; font-weight: 700;
+    }
+    .sev-CRITICAL { background: var(--danger-bg); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.5); }
+    .sev-HIGH { background: rgba(249, 115, 22, 0.16); color: #fdba74; border: 1px solid rgba(249, 115, 22, 0.45); }
+    .sev-MEDIUM { background: var(--warn-bg); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.45); }
+    .sev-LOW, .sev-INFO { background: rgba(56, 189, 248, 0.12); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.4); }
+
+    .metrics-grid { display: grid; grid-template-columns: repeat(4, minmax(180px, 1fr)); gap: 14px; }
+    .metric-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px;
+      display: flex; align-items: center; gap: 14px;
+    }
+    .gauge { width: 58px; height: 58px; flex-shrink: 0; }
+    .metric-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-dim); font-family: var(--mono); }
+    .metric-value { font-size: 24px; font-weight: 800; font-family: var(--mono); margin-top: 2px; }
+
+    .content-grid { display: grid; grid-template-columns: 1.35fr 1fr; gap: 16px; align-items: start; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+    }
+    .card-head {
+      padding: 12px 16px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      background: var(--surface);
+    }
+    .card-title { font-size: 13px; font-weight: 700; font-family: var(--mono); color: #f8fafc; }
+
+    .filter-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    select {
+      padding: 6px 10px; border-radius: 6px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--text); font-family: var(--mono); font-size: 12px;
+    }
+
+    .table-wrap { max-height: 460px; overflow: auto; scrollbar-gutter: stable; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; table-layout: auto; }
+    th, td { padding: 10px 14px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+    th { position: sticky; top: 0; background: var(--surface); font-family: var(--mono); font-size: 11px; color: var(--text-dim); }
+    tr:hover td { background: rgba(255, 255, 255, 0.02); }
+    td:nth-child(3) { white-space: nowrap; }
+    code { font-family: var(--mono); font-size: 11px; color: #cbd5e1; overflow-wrap: anywhere; }
+
+    pre.skill-box {
+      margin: 0; padding: 16px; max-height: 460px; overflow: auto;
+      font-family: var(--mono); font-size: 12px; line-height: 1.5; color: #cbd5e1;
+      white-space: pre-wrap; word-break: break-word; background: #070b12;
+    }
+
+    @media (max-width: 1024px) {
+      .app-shell { grid-template-columns: 1fr; }
+      aside.sidebar { border-right: none; border-bottom: 1px solid var(--border); }
+      .content-grid { grid-template-columns: 1fr; }
+      .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+      .pipeline-strip { grid-template-columns: repeat(3, 1fr); }
+    }
+    @media (max-width: 600px) {
+      .metrics-grid, .pipeline-strip { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+          <path d="M18 3L31 8.5V18C31 25.8 25.4 31.8 18 34C10.6 31.8 5 25.8 5 18V8.5L18 3Z" fill="#06281E" stroke="#00FF88" stroke-width="2.2"/>
+          <path d="M13 18.5L16.5 22L24 14" stroke="#38BDF8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div>
+          <div class="brand-title">Antigravity-SkillForge</div>
+          <div class="brand-sub">An autonomous skill-ingestion and pre-flight scanning engine built by Nitin Singh. Automatically scans GitHub repositories, audits architecture &amp; documentation patterns, and trains AI agents (like Antigravity) with industrial-grade engineering skills.</div>
+        </div>
+      </div>
+      <div class="status-strip">
+        <span class="pill"><span class="dot-live"></span><span id="health-label">Engine Ready</span></span>
+        <span class="pill" id="rules-pill">Rules: --</span>
+      </div>
+    </header>
+
+    <aside class="sidebar">
+      <h2>Recent Sandbox Scans</h2>
+      <div id="history-list" class="history-list">
+        <div style="font-size:12px;color:var(--text-dim);">No scans run in this session yet.</div>
+      </div>
+
+      <h2>Gatekeeper Rules</h2>
+      <div style="font-size:12px;color:var(--text-dim);line-height:1.5;">
+        <div>1. Isolated clone into <code>/tmp/skillforge_sandbox</code></div>
+        <div>2. 6-layer AST, Bandit, Prompt &amp; Exfil scan</div>
+        <div>3. Auto-purge on <code>CRITICAL_BLOCK</code></div>
+        <div>4. Synthesize <code>SKILL.md</code> on <code>SAFE_TO_FORGE</code></div>
+      </div>
+    </aside>
+
+    <main class="workspace">
+      <section class="scan-panel" aria-label="Target Scanner">
+        <div class="input-row">
+          <input id="target-input" type="text" placeholder="https://github.com/owner/repo  or  owner/repo  or  local directory path" aria-label="GitHub Repository URL or Local Path" />
+          <button id="scan-btn" class="btn btn-primary" type="button">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3l8 4v6c0 5-3.5 9-8 10-4.5-1-8-5-8-10V7l8-4z" stroke="currentColor" stroke-width="2.2"/></svg>
+            Run Pre-Flight Scan
+          </button>
+        </div>
+        <div class="options-row">
+          <div class="toggles">
+            <label class="chk"><input id="chk-forge" type="checkbox" checked /> Auto-Forge <code>SKILL.md</code> when safe</label>
+            <label class="chk"><input id="chk-install" type="checkbox" /> Install forged skill into Antigravity</label>
+          </div>
+          <div id="scan-status-text" style="font-family:var(--mono);">Awaiting target repository...</div>
+        </div>
+        <div class="pipeline-strip" id="pipeline-strip">
+          <div class="stage-box" data-step="0">01 Sandbox Clone</div>
+          <div class="stage-box" data-step="1">02 Prompt Guard</div>
+          <div class="stage-box" data-step="2">03 AST &amp; Bandit</div>
+          <div class="stage-box" data-step="3">04 Exfil &amp; C2</div>
+          <div class="stage-box" data-step="4">05 Supply Chain</div>
+          <div class="stage-box" data-step="5">06 Arch &amp; Forge</div>
+        </div>
+      </section>
+
+      <section id="verdict-banner" class="verdict-banner" aria-live="polite">
+        <div>
+          <strong id="verdict-title" style="font-family:var(--mono);font-size:15px;">VERDICT</strong>
+          <div id="verdict-desc" style="font-size:13px;color:var(--text-dim);margin-top:3px;"></div>
+        </div>
+        <span id="verdict-meta" class="pill"></span>
+      </section>
+
+      <section class="metrics-grid">
+        <div class="metric-card">
+          <svg class="gauge" viewBox="0 0 64 64" aria-hidden="true">
+            <circle cx="32" cy="32" r="26" fill="none" stroke="#1e2d42" stroke-width="6"/>
+            <circle id="risk-ring" cx="32" cy="32" r="26" fill="none" stroke="#ef4444" stroke-width="6" stroke-dasharray="163.36" stroke-dashoffset="163.36" stroke-linecap="round" transform="rotate(-90 32 32)"/>
+          </svg>
+          <div>
+            <div class="metric-label">Risk Score</div>
+            <div class="metric-value" id="risk-val">--</div>
+          </div>
+        </div>
+        <div class="metric-card">
+          <svg class="gauge" viewBox="0 0 64 64" aria-hidden="true">
+            <circle cx="32" cy="32" r="26" fill="none" stroke="#1e2d42" stroke-width="6"/>
+            <circle id="arch-ring" cx="32" cy="32" r="26" fill="none" stroke="#00ff88" stroke-width="6" stroke-dasharray="163.36" stroke-dashoffset="163.36" stroke-linecap="round" transform="rotate(-90 32 32)"/>
+          </svg>
+          <div>
+            <div class="metric-label">Architecture Score</div>
+            <div class="metric-value" id="arch-val">--</div>
+          </div>
+        </div>
+        <div class="metric-card">
+          <div>
+            <div class="metric-label">Threat Findings</div>
+            <div class="metric-value" id="findings-val">--</div>
+          </div>
+        </div>
+        <div class="metric-card">
+          <div>
+            <div class="metric-label">Files Audited</div>
+            <div class="metric-value" id="files-val">--</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="content-grid">
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">Line-by-Line Threat &amp; Policy Findings</span>
+            <div class="filter-bar">
+              <select id="sev-filter" aria-label="Filter by severity">
+                <option value="ALL">All Severities</option>
+                <option value="CRITICAL">CRITICAL</option>
+                <option value="HIGH">HIGH</option>
+                <option value="MEDIUM">MEDIUM</option>
+                <option value="LOW">LOW</option>
+              </select>
+              <input id="finding-search" type="search" placeholder="Filter file or rule..." style="min-width:160px;padding:6px 10px;font-size:12px;" />
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Severity</th>
+                  <th>Rule / Layer</th>
+                  <th>Location</th>
+                  <th>Details &amp; Evidence</th>
+                </tr>
+              </thead>
+              <tbody id="findings-body">
+                <tr><td colspan="4" style="color:var(--text-dim);">Run a scan to inspect security findings.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">Forged Antigravity SKILL.md</span>
+            <div style="display:flex;gap:8px;">
+              <button id="copy-skill-btn" class="btn btn-ghost" type="button" style="padding:5px 10px;font-size:12px;" disabled>Copy</button>
+              <button id="dl-skill-btn" class="btn btn-ghost" type="button" style="padding:5px 10px;font-size:12px;" disabled>Download</button>
+            </div>
+          </div>
+          <pre id="skill-preview" class="skill-box">Synthesized engineering skills appear here when a repository passes with SAFE_TO_FORGE.</pre>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const CIRC = 163.36;
+    let currentReport = null;
+
+    async function loadHealthAndHistory() {
+      try {
+        const res = await fetch("/api/health");
+        if (res.ok) {
+          const data = await res.json();
+          document.getElementById("health-label").textContent = "Engine v" + data.version + " Ready";
+          const total = (data.rules_loaded?.malware_signatures || 0) + (data.rules_loaded?.prompt_injection || 0);
+          document.getElementById("rules-pill").textContent = "YAML Rules: " + total + " + AST/Bandit";
+        }
+      } catch (_) {}
+      await refreshHistory();
+    }
+
+    async function refreshHistory() {
+      try {
+        const res = await fetch("/api/scans");
+        if (!res.ok) return;
+        const data = await res.json();
+        const list = document.getElementById("history-list");
+        list.innerHTML = "";
+        if (!data.scans || data.scans.length === 0) {
+          list.innerHTML = '<div style="font-size:12px;color:var(--text-dim);">No scans run in this session yet.</div>';
+          return;
+        }
+        for (const item of data.scans) {
+          const btn = document.createElement("button");
+          btn.className = "history-item";
+          btn.type = "button";
+          const tDiv = document.createElement("div");
+          tDiv.className = "history-target";
+          tDiv.textContent = item.target;
+          const mDiv = document.createElement("div");
+          mDiv.className = "history-meta";
+          mDiv.textContent = item.verdict + " · Risk " + item.risk_score;
+          btn.appendChild(tDiv);
+          btn.appendChild(mDiv);
+          btn.addEventListener("click", () => loadScanById(item.scan_id));
+          list.appendChild(btn);
+        }
+      } catch (_) {}
+    }
+
+    async function loadScanById(scanId) {
+      const res = await fetch("/api/scans/" + encodeURIComponent(scanId));
+      if (res.ok) renderReport(await res.json());
+    }
+
+    function setGauge(ringId, valId, score, color) {
+      const offset = CIRC - (Math.max(0, Math.min(100, score)) / 100) * CIRC;
+      const ring = document.getElementById(ringId);
+      ring.style.strokeDashoffset = String(offset);
+      if (color) ring.style.stroke = color;
+      document.getElementById(valId).textContent = score + "/100";
+    }
+
+    function animatePipeline(state) {
+      const boxes = document.querySelectorAll("#pipeline-strip .stage-box");
+      boxes.forEach((b, i) => {
+        b.classList.remove("active", "done", "blocked");
+        if (state === "running") {
+          if (i === 0) b.classList.add("active");
+        } else if (state === "CRITICAL_BLOCK") {
+          b.classList.add(i < 5 ? "blocked" : "blocked");
+        } else if (state === "SAFE_TO_FORGE" || state === "WARNING") {
+          b.classList.add("done");
+        }
+      });
+    }
+
+    function renderFindings() {
+      const tbody = document.getElementById("findings-body");
+      tbody.innerHTML = "";
+      if (!currentReport) return;
+
+      const sevFilter = document.getElementById("sev-filter").value;
+      const query = document.getElementById("finding-search").value.trim().toLowerCase();
+      const filtered = (currentReport.findings || []).filter(f => {
+        if (sevFilter !== "ALL" && f.severity !== sevFilter) return false;
+        if (query && !(`${f.file_path} ${f.rule_id} ${f.title}`.toLowerCase().includes(query))) return false;
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 4;
+        td.style.color = "var(--text-dim)";
+        td.textContent = (currentReport.findings || []).length === 0
+          ? "Clean scan: zero threats or policy violations found."
+          : "No findings match the current filter.";
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+        return;
+      }
+
+      for (const f of filtered) {
+        const tr = document.createElement("tr");
+
+        const tdSev = document.createElement("td");
+        const badge = document.createElement("span");
+        badge.className = "badge sev-" + f.severity;
+        badge.textContent = f.severity;
+        tdSev.appendChild(badge);
+
+        const tdRule = document.createElement("td");
+        const codeRule = document.createElement("code");
+        codeRule.textContent = f.rule_id;
+        const divLayer = document.createElement("div");
+        divLayer.style.color = "var(--text-dim)";
+        divLayer.style.fontSize = "11px";
+        divLayer.textContent = f.layer;
+        tdRule.appendChild(codeRule);
+        tdRule.appendChild(divLayer);
+
+        const tdLoc = document.createElement("td");
+        const codeLoc = document.createElement("code");
+        codeLoc.textContent = `${f.file_path}:${f.line}`;
+        tdLoc.appendChild(codeLoc);
+
+        const tdDet = document.createElement("td");
+        const titleEl = document.createElement("div");
+        titleEl.style.fontWeight = "600";
+        titleEl.textContent = f.title;
+        const evEl = document.createElement("code");
+        evEl.style.display = "block";
+        evEl.style.marginTop = "4px";
+        evEl.textContent = f.evidence || "";
+        const remEl = document.createElement("div");
+        remEl.style.fontSize = "11px";
+        remEl.style.color = "var(--text-dim)";
+        remEl.style.marginTop = "4px";
+        remEl.textContent = f.remediation || "";
+        tdDet.appendChild(titleEl);
+        if (f.evidence) tdDet.appendChild(evEl);
+        if (f.remediation) tdDet.appendChild(remEl);
+
+        tr.append(tdSev, tdRule, tdLoc, tdDet);
+        tbody.appendChild(tr);
+      }
+    }
+
+    function renderReport(report) {
+      currentReport = report;
+      animatePipeline(report.verdict);
+
+      const banner = document.getElementById("verdict-banner");
+      banner.className = "verdict-banner show verdict-" + report.verdict;
+      document.getElementById("verdict-title").textContent = "VERDICT: " + report.verdict;
+      document.getElementById("verdict-desc").textContent = report.quarantine_reason
+        ? report.quarantine_reason + " Temporary sandbox purged."
+        : (report.verdict === "SAFE_TO_FORGE"
+            ? "Repository passed all security checks and synthesized a verified Antigravity skill."
+            : "Potential issues detected. Review findings carefully before trusting or forging.");
+      document.getElementById("verdict-meta").textContent = `${report.duration_ms}ms · sandbox_purged=${report.sandbox_purged}`;
+
+      const riskColor = report.risk_score >= 50 ? "#ef4444" : (report.risk_score >= 15 ? "#f59e0b" : "#00ff88");
+      setGauge("risk-ring", "risk-val", report.risk_score, riskColor);
+      setGauge("arch-ring", "arch-val", report.architecture_score, "#38bdf8");
+      document.getElementById("findings-val").textContent = String((report.findings || []).length);
+      document.getElementById("files-val").textContent = String(report.scanned_files);
+
+      renderFindings();
+
+      const skillBox = document.getElementById("skill-preview");
+      const copyBtn = document.getElementById("copy-skill-btn");
+      const dlBtn = document.getElementById("dl-skill-btn");
+      if (report.forged_skill_markdown) {
+        skillBox.textContent = report.forged_skill_markdown;
+        copyBtn.disabled = false;
+        dlBtn.disabled = false;
+      } else {
+        skillBox.textContent = report.verdict === "CRITICAL_BLOCK"
+          ? "SKILL SYNTHESIS BLOCKED: Threats detected and sandbox quarantined."
+          : "No SKILL.md forged for this scan.";
+        copyBtn.disabled = true;
+        dlBtn.disabled = true;
+      }
+    }
+
+    async function runScan() {
+      const target = document.getElementById("target-input").value.trim();
+      const status = document.getElementById("scan-status-text");
+      if (!target) {
+        status.textContent = "Enter a GitHub URL, owner/repo slug, or local path.";
+        return;
+      }
+      const btn = document.getElementById("scan-btn");
+      btn.disabled = true;
+      status.textContent = "Isolating sandbox and scanning 6 layers...";
+      animatePipeline("running");
+
+      try {
+        const res = await fetch("/api/scan", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            target,
+            forge_skill: document.getElementById("chk-forge").checked,
+            install_skill: document.getElementById("chk-install").checked
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          status.textContent = "Blocked: " + (data.detail || "Scan error");
+          animatePipeline("CRITICAL_BLOCK");
+          return;
+        }
+        status.textContent = "Completed scan " + data.scan_id + " (" + data.verdict + ")";
+        renderReport(data);
+        await refreshHistory();
+      } catch (err) {
+        status.textContent = "Network error communicating with local SkillForge server.";
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    document.getElementById("scan-btn").addEventListener("click", runScan);
+    document.getElementById("target-input").addEventListener("keydown", e => { if (e.key === "Enter") runScan(); });
+    document.getElementById("sev-filter").addEventListener("change", renderFindings);
+    document.getElementById("finding-search").addEventListener("input", renderFindings);
+
+    document.getElementById("copy-skill-btn").addEventListener("click", async () => {
+      if (currentReport?.forged_skill_markdown) {
+        await navigator.clipboard.writeText(currentReport.forged_skill_markdown);
+        document.getElementById("scan-status-text").textContent = "Copied forged SKILL.md to clipboard.";
+      }
+    });
+
+    document.getElementById("dl-skill-btn").addEventListener("click", () => {
+      if (!currentReport?.forged_skill_markdown) return;
+      const blob = new Blob([currentReport.forged_skill_markdown], { type: "text/markdown" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "SKILL.md";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    loadHealthAndHistory();
+  </script>
+</body>
+</html>

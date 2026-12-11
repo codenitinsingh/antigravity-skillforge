@@ -1,42 +1,22 @@
-# Dependencies & Virtual Environments (Never duplicate or push)
-node_modules/
-.pnpm-store/
-venv/
+# Antigravity-SkillForge Environment & Packaging
 .venv/
+venv/
 env/
-ENV/
 __pycache__/
 *.py[cod]
 *$py.class
 *.egg-info/
+dist/
+build/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
 
-# Build & Cache Artifacts
-dist/
-build/
-.next/
-.nuxt/
-.astro/
-.svelte-kit/
-target/
-.turbo/
-.cache/
-*.tsbuildinfo
-playwright-report/
-test-results/
+# Sandbox & Temporary Scans
+skillforge_sandbox/
 tmp/
 temp/
-
-# Compiled Binaries & Local Databases
-*.exe
-*.dll
-*.so
-*.dylib
-*.sqlite
-*.sqlite3
-*.db
+*.sarif
 
 # Secrets & Environment
 .env
@@ -52,33 +32,3 @@ token.json
 Thumbs.db
 desktop.ini
 *.log
-
-# Heavy Media & Large Binaries (Host on Google Drive, link via media.manifest.json)
-*.mp4
-*.mov
-*.mkv
-*.avi
-*.webm
-*.flv
-*.wmv
-*.m4v
-*.mp3
-*.wav
-*.flac
-*.aac
-*.ogg
-*.m4a
-*.opus
-*.psd
-*.ai
-*.zip
-*.7z
-*.rar
-*.tar.gz
-*.iso
-*.bin
-*.pt
-*.pth
-*.onnx
-*.safetensors
-*.gguf

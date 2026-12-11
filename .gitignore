@@ -33,3 +33,9 @@ token.json
 Thumbs.db
 desktop.ini
 *.log
+
+# Added by devops-kit (lightweight & heavy-media protection)
+*.mp4
+*.mp3
+*.wav
+

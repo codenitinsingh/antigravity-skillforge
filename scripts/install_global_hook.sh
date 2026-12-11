@@ -59,7 +59,7 @@ import sys
 
 _GITHUB_URL_RE = re.compile(r"https?://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", re.IGNORECASE)
 _SKILL_IMPORT_RE = re.compile(
-    r"\b(learn\s+(a\s+)?new\s+skill|import\s+(a\s+)?skill|install\s+.*mcp|use\s+.*github|clone\s+.*github|skill\.md)\b",
+    r"\b(learn\s+(a\s+)?new\s+skill|import\s+(a\s+)?skill|install\s+.*mcp|clone\s+[^\n]{0,40}github|use\s+(this|the)\s+github\s+repo|import\s+[^\n]{0,40}skill\.md)\b",
     re.IGNORECASE,
 )
 

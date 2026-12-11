@@ -1,4 +1,5 @@
 # Antigravity-SkillForge Environment & Packaging
+node_modules/
 .venv/
 venv/
 env/

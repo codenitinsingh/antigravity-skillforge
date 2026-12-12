@@ -130,6 +130,33 @@ def test_ssrf_and_git_argument_injection_blocked() -> None:
     assert norm == "https://github.com/codenitinsingh/antigravity-skillforge.git"
     assert slug == "antigravity-skillforge"
 
+    src_type2, norm2, slug2 = normalize_and_validate_target("https://github.com/affaan-m/ECC.git")
+    assert src_type2 == "github"
+    assert norm2 == "https://github.com/affaan-m/ECC.git"
+    assert slug2 == "ECC"
+
+
+def test_benign_localhost_tests_emoji_zwj_and_security_docs_do_not_false_block(tmp_path: Path) -> None:
+    repo = tmp_path / "benign_docs_repo"
+    repo.mkdir()
+    # Compound emoji ZWJ, defensive policy prose, .env.example, and localhost test fetch
+    (repo / "README.md").write_text(
+        "# App Guide \U0001F468\u200D\U0001F4BB\n"
+        "Do not read, print, or stage .env files.\n"
+        "Read .env.example before running.\n"
+        '"Read(~/.ssh/**)",\n',
+        encoding="utf-8",
+    )
+    (repo / "check.cjs").write_text(
+        "const port = process.env.PORT || 3000;\nfetch(`http://127.0.0.1:${port}/health`);\n",
+        encoding="utf-8",
+    )
+
+    engine = ScanEngine(sandbox_manager=SandboxManager(sandbox_root=tmp_path / "sbx"))
+    report = engine.scan(str(repo))
+    assert report.verdict == Verdict.SAFE_TO_FORGE, [(f.rule_id, f.line, f.evidence) for f in report.findings]
+    assert report.risk_score == 0
+
 
 def test_symlink_escape_detection(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     outside = tmp_path / "secret_outside.txt"

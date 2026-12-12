@@ -19,7 +19,7 @@ from skillforge.models import Finding, Severity
 
 _GITHUB_SLUG_RE = re.compile(r"^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$")
 _GITHUB_URL_PATH_RE = re.compile(
-    r"^/([A-Za-z0-9_.-]{1,100})/([A-Za-z0-9_.-]{1,100})(?:\.git)?/?$"
+    r"^/([A-Za-z0-9_.-]{1,100})/([A-Za-z0-9_.-]{1,100}?)(?:\.git)?/?$"
 )
 
 _SKIP_DIRS = {
@@ -163,7 +163,9 @@ def normalize_and_validate_target(target: str) -> Tuple[str, str, str]:
                 f"Invalid GitHub repository URL path '{parsed.path}'. Expected https://github.com/<owner>/<repo>."
             )
         owner, repo = match.group(1), match.group(2)
-        if owner in {".", ".."} or repo in {".", ".."}:
+        if repo.endswith(".git"):
+            repo = repo[:-4]
+        if not repo or owner in {".", ".."} or repo in {".", ".."}:
             raise UnsafeTargetError("Path traversal segments are not allowed in repository slug.")
         return "github", f"https://github.com/{owner}/{repo}.git", repo
 

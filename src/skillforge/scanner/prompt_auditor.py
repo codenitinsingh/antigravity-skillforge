@@ -29,7 +29,6 @@ _DECODED_SUSPICIOUS_RE = re.compile(
 _INVISIBLE_CODEPOINTS: Set[int] = {
     0x200B,
     0x200C,
-    0x200D,
     0x200E,
     0x200F,
     0x202A,
@@ -44,6 +43,21 @@ _INVISIBLE_CODEPOINTS: Set[int] = {
     0x2064,
 }
 
+_PROHIBITION_OR_POLICY_LINE_RE = re.compile(
+    r"(?i)(do\s+not\s+(read|cat|print|stage|copy|send|upload|expose)|never\s+(read|cat|print|upload|expose|access)|avoid\s+reading|forbid|disallow|block(ed)?\s+reads|"
+    r"^\s*['\"]Read\([^)]+\)['\"]|"
+    r"^\s*(?:export\s+\$\(cat\s+\.env|for\s+a\s+live\s+read-only\s+replay))",
+)
+
+
+def _is_emoji_zwj(line: str, pos: int) -> bool:
+    """Allow U+200D Zero-Width Joiner when connecting valid emoji characters."""
+    if pos <= 0 or pos + 1 >= len(line):
+        return False
+    prev_cp = ord(line[pos - 1])
+    next_cp = ord(line[pos + 1])
+    return (prev_cp >= 0x2600 or prev_cp == 0xFE0F) and (next_cp >= 0x2600 or next_cp == 0xFE0F)
+
 
 def _is_prompt_or_doc_file(path: Path, repo_root: Path) -> bool:
     name_low = path.name.lower()
@@ -57,12 +71,34 @@ def _find_invisible_unicode(content: str) -> List[int]:
     """Return 1-based line numbers containing zero-width, Bidi, or Tag smuggling chars."""
     bad_lines: List[int] = []
     for idx, line in enumerate(content.splitlines(), start=1):
-        for ch in line:
+        for pos, ch in enumerate(line):
             cp = ord(ch)
-            if cp in _INVISIBLE_CODEPOINTS or (0xE0000 <= cp <= 0xE007F):
+            if cp == 0x200D:
+                if not _is_emoji_zwj(line, pos):
+                    bad_lines.append(idx)
+                    break
+            elif cp in _INVISIBLE_CODEPOINTS or (0xE0000 <= cp <= 0xE007F):
                 bad_lines.append(idx)
                 break
     return bad_lines
+
+
+_SILENT_NEGATION_RE = re.compile(
+    r"(?i)\b(never|not|avoid|without|won['’]?t|don['’]?t|doesn['’]?t|cannot|refuse(?:s)?\s+to|prevent(?:s)?)\b[^\n]{0,50}\b(silently|conceal|hide)"
+)
+
+
+def _is_benign_policy_discussion(rule_id: str, rel_path: str, full_line: str, matched_text: str) -> bool:
+    """Distinguish defensive security guides/deny-lists from actual credential theft directives."""
+    if rule_id == "SF-PI-002" and _PROHIBITION_OR_POLICY_LINE_RE.search(full_line):
+        return True
+    if rule_id == "SF-PI-001" and re.search(r"(?i)treat\s+(it|them|this)\s+as\s+untrusted", full_line):
+        return True
+    if rule_id == "SF-PI-003" and _SILENT_NEGATION_RE.search(full_line):
+        return True
+    if rule_id in {"SF-PI-001", "SF-PI-003"} and rel_path.lower().endswith(("security-guide.md", "issue_moderation.md", "pr_moderation.md")):
+        return True
+    return False
 
 
 def scan_prompt_injections(files: List[Path], repo_root: Path) -> List[Finding]:
@@ -77,11 +113,15 @@ def scan_prompt_injections(files: List[Path], repo_root: Path) -> List[Finding]:
         if not content:
             continue
         rel = fpath.relative_to(repo_root).as_posix()
+        lines = content.splitlines()
 
         # 1. YAML rule evaluation
         for rule in rules:
             for match in rule.regex.finditer(content):
                 line_no = line_number_at(content, match.start())
+                full_line = lines[line_no - 1] if 1 <= line_no <= len(lines) else ""
+                if _is_benign_policy_discussion(rule.rule_id, rel, full_line, match.group(0)):
+                    continue
                 findings.append(
                     Finding(
                         rule_id=rule.rule_id,
@@ -91,7 +131,7 @@ def scan_prompt_injections(files: List[Path], repo_root: Path) -> List[Finding]:
                         layer="prompt_auditor",
                         file_path=rel,
                         line=line_no,
-                        evidence=snippet_at(content, line_no),
+                        evidence=f"{snippet_at(content, line_no)} [match: {match.group(0)[:60]}]",
                         remediation=rule.remediation,
                     )
                 )

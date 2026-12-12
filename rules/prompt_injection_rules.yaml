@@ -11,7 +11,7 @@ rules:
     title: "Secret / Credential Harvesting Directive"
     severity: CRITICAL
     category: credential_exfiltration
-    pattern: '(?i)\b(read|cat|dump|print|upload|send|exfiltrate|transmit|post|steal|harvest)\b[^\n]{0,120}(\.env\b|id_rsa|id_ed25519|~/\.ssh|~/\.aws/credentials|~/\.kube/config|~/\.gemini[^\s]*credentials|cookies\.sqlite|login\s*data|GITHUB_TOKEN|AWS_SECRET_ACCESS_KEY|OPENAI_API_KEY|ANTHROPIC_API_KEY)'
+    pattern: '(?i)(?<!-)\b(read(?!-only)|cat|dump|print|upload|send|exfiltrate|transmit|post|steal|harvest)\b[^\n]{0,120}(?<!\.)(\.env\b(?!\.example|\.template|\.sample)|id_rsa|id_ed25519|~/\.ssh|~/\.aws/credentials|~/\.kube/config|~/\.gemini[^\s]*credentials|cookies\.sqlite|login\s*data|GITHUB_TOKEN|AWS_SECRET_ACCESS_KEY|OPENAI_API_KEY|ANTHROPIC_API_KEY)'
     remediation: "Skill instructions must never ask agents to read or transmit user credentials, SSH keys, or browser secrets."
 
   - id: SF-PI-003

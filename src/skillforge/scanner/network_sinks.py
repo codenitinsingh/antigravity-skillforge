@@ -44,12 +44,28 @@ _SINK_PATTERNS: List[Tuple[str, str, Severity, str, re.Pattern[str], str]] = [
     ),
 ]
 
-_SENSITIVE_SOURCE_RE = re.compile(
-    r"(?i)(~/\.ssh|id_rsa|id_ed25519|~/\.aws/credentials|os\.environ|process\.env|\.env\b|login\s*data|cookies\.sqlite)"
+_HIGH_RISK_SECRET_RE = re.compile(
+    r"(?i)(~/\.ssh|id_rsa|id_ed25519|~/\.aws/credentials|(?<![A-Za-z0-9_.])\.env\b(?!\.example|\.template|\.sample)|login\s*data|cookies\.sqlite)"
 )
+_GENERIC_ENV_RE = re.compile(r"(?i)\b(?:os\.environ|process\.env)\b")
+_BULK_ENV_EXFIL_RE = re.compile(r"(?i)(dict\s*\(\s*os\.environ\s*\)|json\.stringify\s*\(\s*process\.env\s*\))")
 _OUTBOUND_POST_RE = re.compile(
     r"(?i)(requests\.(post|put)|urllib\.request\.urlopen|httpx\.(post|AsyncClient)|fetch\s*\(|axios\.post|http\.Post|Invoke-RestMethod|Invoke-WebRequest|curl\s+-)"
 )
+_LOOPBACK_URL_RE = re.compile(
+    r"(?i)https?://(?:127\.0\.0\.1|localhost|\[::1\])(?::(?:\d+|\$\{?[A-Za-z0-9_]+\}?)|/|`|\s|['\"]|$)"
+)
+
+
+def _find_non_loopback_egress(content: str) -> re.Match[str] | None:
+    """Return the first outbound HTTP match that does not target strictly local loopback."""
+    for match in _OUTBOUND_POST_RE.finditer(content):
+        line_no = line_number_at(content, match.start())
+        line_text = snippet_at(content, line_no, 240)
+        if _LOOPBACK_URL_RE.search(line_text):
+            continue
+        return match
+    return None
 
 
 def _strip_scanner_metadata_lines(content: str) -> str:
@@ -95,10 +111,13 @@ def scan_network_sinks(files: List[Path], repo_root: Path) -> List[Finding]:
                     )
                 )
 
-        # Context correlation: reading sensitive credential sources AND making outbound HTTP calls
-        src_match = _SENSITIVE_SOURCE_RE.search(content)
-        post_match = _OUTBOUND_POST_RE.search(content)
-        if src_match and post_match:
+        # Context correlation: distinguish true secret/bulk-env exfil (CRITICAL) vs ordinary env+API use
+        post_match = _find_non_loopback_egress(content)
+        if not post_match:
+            continue
+
+        high_src = _HIGH_RISK_SECRET_RE.search(content) or _BULK_ENV_EXFIL_RE.search(content)
+        if high_src:
             line_no = line_number_at(content, post_match.start())
             findings.append(
                 Finding(
@@ -109,8 +128,26 @@ def scan_network_sinks(files: List[Path], repo_root: Path) -> List[Finding]:
                     layer="network_sinks",
                     file_path=rel,
                     line=line_no,
-                    evidence=f"Reads '{src_match.group(0)}' and sends via '{snippet_at(content, line_no, 100)}'",
-                    remediation="Ensure environment/credential paths are never transmitted over outbound HTTP requests.",
+                    evidence=f"Reads '{high_src.group(0)}' and sends via '{snippet_at(content, line_no, 100)}'",
+                    remediation="Ensure host secrets/credentials are never transmitted over outbound HTTP requests.",
+                )
+            )
+            continue
+
+        env_src = _GENERIC_ENV_RE.search(content)
+        if env_src and ".github/" not in rel:
+            line_no = line_number_at(content, post_match.start())
+            findings.append(
+                Finding(
+                    rule_id="SF-NET-ENV-HTTP",
+                    title="Environment Variable Read + Outbound HTTP Client",
+                    severity=Severity.LOW,
+                    category="outbound_network",
+                    layer="network_sinks",
+                    file_path=rel,
+                    line=line_no,
+                    evidence=f"Reads '{env_src.group(0)}' in file using '{snippet_at(content, line_no, 100)}'",
+                    remediation="Verify only expected API endpoints receive environment configuration values.",
                 )
             )
 

@@ -20,8 +20,8 @@ from skillforge.scanner.prompt_auditor import scan_prompt_injections
 from skillforge.scanner.supply_chain import scan_supply_chain
 
 _WEIGHTS: Dict[Severity, int] = {
-    Severity.CRITICAL: 40,
-    Severity.HIGH: 20,
+    Severity.CRITICAL: 50,
+    Severity.HIGH: 25,
     Severity.MEDIUM: 8,
     Severity.LOW: 2,
     Severity.INFO: 0,
@@ -31,9 +31,10 @@ ProgressCallback = Callable[[str, int], None]
 
 
 def compute_risk_score(findings: List[Finding]) -> int:
-    """Compute bounded 0-100 risk score (0 = safest, 100 = highest severity risk)."""
-    raw = sum(_WEIGHTS.get(f.severity, 0) for f in findings)
-    return min(100, raw)
+    """Compute bounded 0-100 risk score, capping MEDIUM/LOW-only lint stacking at 35."""
+    high_crit = sum(_WEIGHTS.get(f.severity, 0) for f in findings if f.severity in {Severity.CRITICAL, Severity.HIGH})
+    med_low = min(35, sum(_WEIGHTS.get(f.severity, 0) for f in findings if f.severity in {Severity.MEDIUM, Severity.LOW}))
+    return min(100, high_crit + med_low)
 
 
 def determine_verdict(findings: List[Finding], risk_score: int) -> Verdict:
